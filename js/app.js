@@ -782,14 +782,19 @@
   }
 
   function renderTeacherView(container) {
+    const isTeacher = state.currentUser?.role === "teacher";
+    const ownTeacher = isTeacher ? state.dataset.teacherById[state.currentUser.username] : null;
+    if (ownTeacher) state.selectedTeacherDept = ownTeacher.department;
+
     const depts = ["ALL", ...new Set(state.dataset.teachers.map((t) => t.department))];
     const filteredTeachers =
       state.selectedTeacherDept === "ALL"
         ? state.dataset.teachers
         : state.dataset.teachers.filter((t) => t.department === state.selectedTeacherDept);
 
-    let teacher =
-      filteredTeachers.find((t) => t.id === state.selectedTeacherId) || filteredTeachers[0];
+    let teacher = isTeacher
+      ? ownTeacher
+      : filteredTeachers.find((t) => t.id === state.selectedTeacherId) || filteredTeachers[0];
     if (teacher) state.selectedTeacherId = teacher.id;
     if (!teacher) return;
 
@@ -849,10 +854,10 @@
       <div class="card">
         <div class="card-header">
           <div class="filter-bar">
-            <label><strong>แผนก:</strong></label>
+            ${isTeacher ? "" : `<label><strong>แผนก:</strong></label>
             <select id="sel-teacher-dept" class="select">${deptOpts}</select>
             <label><strong>ครูผู้สอน:</strong></label>
-            <select id="sel-teacher" class="select" ${state.currentUser?.role === "teacher" ? "disabled" : ""}>${teacherOpts}</select>
+            <select id="sel-teacher" class="select">${teacherOpts}</select>`}
             <span class="badge badge-primary">สังกัด: ${esc(teacher.department)}</span>
             <span class="badge badge-success">ภาระงานสอน: ${totalHours} ชม./สัปดาห์</span>
           </div>
@@ -887,11 +892,11 @@
       </div>
     `;
 
-    document.getElementById("sel-teacher-dept").addEventListener("change", (e) => {
+    document.getElementById("sel-teacher-dept")?.addEventListener("change", (e) => {
       state.selectedTeacherDept = e.target.value;
       render();
     });
-    document.getElementById("sel-teacher").addEventListener("change", (e) => {
+    document.getElementById("sel-teacher")?.addEventListener("change", (e) => {
       state.selectedTeacherId = e.target.value;
       render();
     });
