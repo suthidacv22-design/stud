@@ -6,6 +6,7 @@
 
   const state = {
     activeTab: "dashboard",
+    currentUser: null,
     csvStrings: { ...window.DEFAULT_CSV_DATA },
     dataset: null,
     solution: null,
@@ -32,15 +33,92 @@
       .replace(/"/g, "&quot;");
   }
 
-  function switchTab(tabName) {
-    state.activeTab = tabName;
-    document.querySelectorAll(".nav-btn").forEach((b) => {
-      b.classList.toggle("active", b.dataset.tab === tabName);
+  const AUTH_ACCOUNTS = {
+    student: { username: "student", password: "student123", label: "นักเรียน" },
+    teacher: { username: "teacher", password: "teacher123", label: "อาจารย์" },
+    admin: { username: "admin", password: "admin123", label: "ผู้ดูแลระบบ" }
+  };
+
+  function setupAuthentication() {
+    document.body.classList.add("auth-pending");
+    const loginScreen = document.getElementById("login-screen");
+    const loginForm = document.getElementById("login-form");
+    const loginError = document.getElementById("login-error");
+
+    const savedUser = sessionStorage.getItem("tt_current_user");
+    if (savedUser) {
+      try {
+        const parsed = JSON.parse(savedUser);
+        if (AUTH_ACCOUNTS[parsed.role]) {
+          return applyAuthentication(parsed, false);
+        }
+      } catch (_) {
+        sessionStorage.removeItem("tt_current_user");
+      }
+    }
+
+    loginScreen.style.display = "";
+    loginForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const role = document.getElementById("login-role").value;
+      const username = document.getElementById("login-username").value.trim();
+      const password = document.getElementById("login-password").value;
+      const account = AUTH_ACCOUNTS[role];
+
+      if (!account || username !== account.username || password !== account.password) {
+        loginError.textContent = "ชื่อผู้ใช้ รหัสผ่าน หรือประเภทผู้ใช้ไม่ถูกต้อง";
+        return;
+      }
+
+      const user = { role, username, label: account.label };
+      sessionStorage.setItem("tt_current_user", JSON.stringify(user));
+      applyAuthentication(user, true);
     });
-    render();
+    return false;
   }
 
-  function init() {
+  function applyAuthentication(user, shouldInitialize) {
+    state.currentUser = user;
+    document.body.classList.remove("auth-pending");
+    document.getElementById("login-screen").style.display = "none";
+
+    const role = user.role;
+    document.querySelectorAll(".nav-btn").forEach((button) => {
+      const tab = button.dataset.tab;
+      const allowed =
+        role === "admin" ||
+        (role === "teacher" && ["dashboard", "groups", "teachers", "rooms", "pdf"].includes(tab)) ||
+        (role === "student" && ["dashboard", "groups", "pdf"].includes(tab));
+      button.style.display = allowed ? "" : "none";
+    });
+
+    if (role !== "admin") {
+      document.getElementById("btn-run-solver").style.display = "none";
+    }
+
+    const topActions = document.querySelector(".topbar-actions");
+    if (topActions && !document.getElementById("auth-user-chip")) {
+      topActions.insertAdjacentHTML(
+        "beforeend",
+        `<span class="auth-user-chip" id="auth-user-chip">${esc(user.label)}: ${esc(user.username)}</span>
+         <button class="btn btn-sm" id="auth-logout" type="button">ออกจากระบบ</button>`
+      );
+      document.getElementById("auth-logout").addEventListener("click", logout);
+    }
+
+    if (role === "student") state.activeTab = "groups";
+    if (role === "teacher" && state.activeTab === "data") state.activeTab = "dashboard";
+    if (shouldInitialize) initializeApplication();
+    return true;
+  }
+
+  function logout() {
+    sessionStorage.removeItem("tt_current_user");
+    state.currentUser = null;
+    window.location.reload();
+  }
+
+  function initializeApplication() {
     loadAndSolve(true);
     bindGlobalEvents();
     render();
@@ -78,6 +156,25 @@
         }
       );
     }
+  }
+
+  function switchTab(tabName) {
+    const role = state.currentUser?.role;
+    const allowed =
+      role === "admin" ||
+      (role === "teacher" && ["dashboard", "groups", "teachers", "rooms", "pdf"].includes(tabName)) ||
+      (role === "student" && ["dashboard", "groups", "pdf"].includes(tabName));
+    if (!allowed) return;
+    state.activeTab = tabName;
+    document.querySelectorAll(".nav-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.tab === tabName);
+    });
+    render();
+  }
+
+  function init() {
+    const authenticated = setupAuthentication();
+    if (authenticated) initializeApplication();
   }
 
   function loadAndSolve(isInitial) {
