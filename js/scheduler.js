@@ -541,7 +541,7 @@ window.TimetableScheduler = (function () {
 
     let score = 0;
     // Priority 5: Building continuity
-    score += metrics.transitions * 1000;
+    score += metrics.transitions * 1600;
 
     // Sibling block room consistency
     const siblings = allBlocksByEnrollment[block.enrollmentId] || [];
@@ -560,13 +560,14 @@ window.TimetableScheduler = (function () {
     }
 
     // Priority 6: Minimize student idle gaps
-    score += metrics.idleGaps * 420;
+    score += metrics.idleGaps * 650;
 
-    // Slight preference to start morning at slot 0 or compact around lunch (slots 3->4)
+    // Start the day early when possible and keep classes compact from 08:00.
     if (metrics.occupied === block.duration) {
-      // First block placed on this day: prefer morning slot 0 or afternoon slot 4
-      if (startSlot === 0 || startSlot === 4) score -= 25;
-      else score += startSlot * 8;
+      if (startSlot === 0) score -= 180;
+      else if (startSlot < 4) score += startSlot * 220;
+      else if (startSlot === 4) score -= 20;
+      else score += (startSlot - 3) * 300;
     }
 
     // Balance daily hours across week (prefer 4-8 hrs/day over 8 hrs vs 1 hr)
@@ -748,7 +749,7 @@ window.TimetableScheduler = (function () {
     }
 
     // Priority 5 (building transitions) > Priority 6 (idle gaps) > consistency
-    return totalTransitions * 1000 + totalGaps * 350 + roomDiffs * 120 + dailySpreadPenalty;
+    return totalTransitions * 1600 + totalGaps * 650 + roomDiffs * 120 + dailySpreadPenalty;
   }
 
   function runLocalSearchOptimization(dataset, blocks, enrollments, slots, rng, iterations) {
@@ -772,7 +773,7 @@ window.TimetableScheduler = (function () {
       const dayHours = [];
       for (let d = 0; d < 5; d++) {
         const m = computeGroupDayMetrics(dataset, grids.groupGrid[groupId][d]);
-        score += m.transitions * 1000 + m.idleGaps * 350;
+        score += m.transitions * 1600 + m.idleGaps * 650;
         dayHours.push(m.occupied);
       }
       const maxH = Math.max(...dayHours);
@@ -1018,6 +1019,32 @@ window.TimetableScheduler = (function () {
   return {
     DAYS,
     DEFAULT_SLOTS,
-    solve
+    solve,
+    buildAuditReport,
+    validateManualSchedule(dataset, blocks, slots) {
+      for (let i = 0; i < blocks.length; i++) {
+        const a = blocks[i];
+        if (a.startSlot == null || a.day == null || a.roomId == null) {
+          return "พบคาบที่ยังไม่ได้กำหนดวัน เวลา หรือห้องเรียน";
+        }
+        const isMorningEnd = a.startSlot <= 3 && a.startSlot + a.duration > 4;
+        if (isMorningEnd) return "ห้ามจัดคาบเรียนข้ามช่วงพักกลางวัน";
+        for (let j = i + 1; j < blocks.length; j++) {
+          const b = blocks[j];
+          if (a.day !== b.day) continue;
+          const overlaps =
+            a.startSlot < b.startSlot + b.duration &&
+            b.startSlot < a.startSlot + a.duration;
+          if (!overlaps) continue;
+          if (a.groupId === b.groupId) {
+            if (a.courseKey === b.courseKey) return `วิชา ${a.courseCode} ซ้ำกันในกลุ่ม ${a.groupId}`;
+            return `กลุ่มเรียน ${a.groupId} มีคาบเรียนซ้อนกัน`;
+          }
+          if (a.teacherId === b.teacherId) return `ครู ${a.teacherId} มีคาบสอนซ้อนกัน`;
+          if (a.roomId === b.roomId) return `ห้องเรียน ${a.roomId} มีการใช้ซ้ำกัน`;
+        }
+      }
+      return "";
+    }
   };
 })();

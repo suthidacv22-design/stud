@@ -1227,3 +1227,49 @@ body.auth-pending #print-root {
   flex: 1;
   min-width: 0;
 }
+
+.tt-edit-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  min-height: 38px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.tt-edit-status {
+  margin-right: auto;
+  color: var(--primary);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.tt-edit-error {
+  width: 100%;
+  order: 5;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tt-table-editing .tt-edit-cell {
+  cursor: pointer;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  transition: outline-color 0.12s, background 0.12s;
+}
+
+.tt-table-editing .tt-edit-cell:hover {
+  outline-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.tt-table-editing .tt-edit-selected {
+  outline: 3px solid var(--primary) !important;
+  background: #dbeafe !important;
+}

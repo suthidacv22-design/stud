@@ -7,6 +7,10 @@
   const state = {
     activeTab: "dashboard",
     currentUser: null,
+    timetableEditing: false,
+    selectedEditBlockId: null,
+    editBlocksSnapshot: null,
+    editError: "",
     csvStrings: { ...window.DEFAULT_CSV_DATA },
     dataset: null,
     solution: null,
@@ -41,46 +45,24 @@
 
   function setupAuthentication() {
     document.body.classList.add("auth-pending");
-    const loginScreen = document.getElementById("login-screen");
-    const loginForm = document.getElementById("login-form");
-    const loginError = document.getElementById("login-error");
-
     const savedUser = sessionStorage.getItem("tt_current_user");
     if (savedUser) {
       try {
         const parsed = JSON.parse(savedUser);
-        if (AUTH_ACCOUNTS[parsed.role]) {
+        if (["student", "teacher", "admin"].includes(parsed.role) && parsed.username) {
           return applyAuthentication(parsed, false);
         }
       } catch (_) {
         sessionStorage.removeItem("tt_current_user");
       }
     }
-
-    loginScreen.style.display = "";
-    loginForm.addEventListener("submit", (event) => {
-      event.preventDefault();
-      const role = document.getElementById("login-role").value;
-      const username = document.getElementById("login-username").value.trim();
-      const password = document.getElementById("login-password").value;
-      const account = AUTH_ACCOUNTS[role];
-
-      if (!account || username !== account.username || password !== account.password) {
-        loginError.textContent = "ชื่อผู้ใช้ รหัสผ่าน หรือประเภทผู้ใช้ไม่ถูกต้อง";
-        return;
-      }
-
-      const user = { role, username, label: account.label };
-      sessionStorage.setItem("tt_current_user", JSON.stringify(user));
-      applyAuthentication(user, true);
-    });
+    window.location.replace("login.html");
     return false;
   }
 
   function applyAuthentication(user, shouldInitialize) {
     state.currentUser = user;
     document.body.classList.remove("auth-pending");
-    document.getElementById("login-screen").style.display = "none";
 
     const role = user.role;
     document.querySelectorAll(".nav-btn").forEach((button) => {
@@ -100,7 +82,7 @@
     if (topActions && !document.getElementById("auth-user-chip")) {
       topActions.insertAdjacentHTML(
         "beforeend",
-        `<span class="auth-user-chip" id="auth-user-chip">${esc(user.label)}: ${esc(user.username)}</span>
+        `<span class="auth-user-chip" id="auth-user-chip">${esc(user.label)}: ${esc(user.displayName || user.username)}${user.role === "admin" ? "" : ` (${esc(user.username)})`}</span>
          <button class="btn btn-sm" id="auth-logout" type="button">ออกจากระบบ</button>`
       );
       document.getElementById("auth-logout").addEventListener("click", logout);
@@ -108,6 +90,8 @@
 
     if (role === "student") state.activeTab = "groups";
     if (role === "teacher" && state.activeTab === "data") state.activeTab = "dashboard";
+    if (role === "student" && state.dataset) state.selectedGroupId = user.username;
+    if (role === "teacher" && state.dataset) state.selectedTeacherId = user.username;
     if (shouldInitialize) initializeApplication();
     return true;
   }
@@ -115,7 +99,7 @@
   function logout() {
     sessionStorage.removeItem("tt_current_user");
     state.currentUser = null;
-    window.location.reload();
+    window.location.replace("login.html");
   }
 
   function initializeApplication() {
@@ -146,7 +130,8 @@
             switchTab("rooms");
           },
           reSolve: () => {
-            loadAndSolve(false);
+            localStorage.removeItem("tt_saved_timetable_blocks");
+            loadAndSolve(false, false);
             render();
           },
           setSchoolName: (name) => {
@@ -177,8 +162,14 @@
     if (authenticated) initializeApplication();
   }
 
-  function loadAndSolve(isInitial) {
+  function loadAndSolve(isInitial, useSavedSchedule = true) {
     state.dataset = window.CSVParser.normalizeDataset(state.csvStrings);
+    if (state.currentUser?.role === "student") {
+      state.selectedGroupId = state.dataset.groupById[state.currentUser.username]?.id || state.selectedGroupId;
+    }
+    if (state.currentUser?.role === "teacher") {
+      state.selectedTeacherId = state.dataset.teacherById[state.currentUser.username]?.id || state.selectedTeacherId;
+    }
     if (
       !state.selectedGroupId ||
       !state.dataset.groupById[state.selectedGroupId]
@@ -209,6 +200,22 @@
       maxRestarts: isInitial ? 16 : 22,
       optIterations: 4000
     });
+    if (!state.timetableEditing && useSavedSchedule) {
+      try {
+        const savedBlocks = JSON.parse(localStorage.getItem("tt_saved_timetable_blocks") || "null");
+        if (Array.isArray(savedBlocks)) {
+          state.solution.blocks = savedBlocks;
+          if (window.TimetableScheduler?.buildAuditReport) {
+            state.solution.audit = window.TimetableScheduler.buildAuditReport(
+              state.dataset,
+              state.solution.enrollments,
+              savedBlocks,
+              state.solution.slots
+            );
+          }
+        }
+      } catch (_) {}
+    }
     const elapsedMs = Math.round(performance.now() - t0);
 
     const infoEl = document.getElementById("sidebar-dataset-info");
@@ -239,8 +246,12 @@
     });
 
     document.getElementById("btn-run-solver").addEventListener("click", () => {
-      loadAndSolve(false);
+      localStorage.removeItem("tt_saved_timetable_blocks");
+      state.timetableEditing = false;
+      state.selectedEditBlockId = null;
+      loadAndSolve(false, false);
       render();
+      alert(`จัดตารางอัตโนมัติใหม่แล้ว\n• คาบว่างนักเรียน: ${state.solution.audit.priority6.totalIdleGaps} คาบ\n• เปลี่ยนตึกระหว่างวัน: ${state.solution.audit.priority5.totalTransitions} ครั้ง`);
     });
   }
 
@@ -315,6 +326,142 @@
   /**
    * Shared timetable matrix renderer for Screen View (Group / Teacher / Room).
    */
+  function validateEditedBlocks(blocks) {
+    if (window.TimetableScheduler?.validateManualSchedule) {
+      return window.TimetableScheduler.validateManualSchedule(
+        state.dataset,
+        blocks,
+        state.solution.slots
+      );
+    }
+    for (let i = 0; i < blocks.length; i++) {
+      const a = blocks[i];
+      if (a.startSlot <= 3 && a.startSlot + a.duration > 4) return "ห้ามเลื่อนคาบข้ามช่วงพักกลางวัน";
+      for (let j = i + 1; j < blocks.length; j++) {
+        const b = blocks[j];
+        if (a.day !== b.day) continue;
+        const overlaps = a.startSlot < b.startSlot + b.duration && b.startSlot < a.startSlot + a.duration;
+        if (!overlaps) continue;
+        if (a.groupId === b.groupId) return "กลุ่มเรียนมีคาบซ้อนกัน";
+        if (a.teacherId === b.teacherId) return "ครูมีคาบซ้อนกัน";
+        if (a.roomId === b.roomId) return "ห้องเรียนมีคาบซ้อนกัน";
+      }
+    }
+    return "";
+  }
+
+  function bindTimetableEditEvents() {
+    if (state.currentUser?.role !== "admin") return;
+
+    document.getElementById("tt-edit-toggle")?.addEventListener("click", () => {
+      state.timetableEditing = true;
+      state.editBlocksSnapshot = JSON.parse(JSON.stringify(state.solution.blocks));
+      state.selectedEditBlockId = null;
+      state.editError = "";
+      render();
+    });
+
+    document.getElementById("tt-edit-save")?.addEventListener("click", () => {
+      const error = validateEditedBlocks(state.solution.blocks);
+      if (error) {
+        state.editError = `ยังบันทึกไม่ได้: ${error}`;
+        render();
+        return;
+      }
+      localStorage.setItem("tt_saved_timetable_blocks", JSON.stringify(state.solution.blocks));
+      if (window.TimetableScheduler?.buildAuditReport) {
+        state.solution.audit = window.TimetableScheduler.buildAuditReport(
+          state.dataset,
+          state.solution.enrollments,
+          state.solution.blocks,
+          state.solution.slots
+        );
+      }
+      state.timetableEditing = false;
+      state.selectedEditBlockId = null;
+      state.editBlocksSnapshot = null;
+      alert("บันทึกตารางสอนเรียบร้อย ตารางครูและนักเรียนจะเห็นตารางฉบับนี้");
+      render();
+    });
+
+    document.getElementById("tt-edit-cancel")?.addEventListener("click", () => {
+      if (state.editBlocksSnapshot) state.solution.blocks = state.editBlocksSnapshot;
+      state.timetableEditing = false;
+      state.selectedEditBlockId = null;
+      state.editBlocksSnapshot = null;
+      state.editError = "";
+      render();
+    });
+
+    if (!state.timetableEditing) return;
+
+    document.querySelectorAll("[data-edit-block]").forEach((cell) => {
+      cell.addEventListener("click", () => {
+        const blockId = cell.dataset.editBlock;
+        if (blockId) {
+          if (!state.selectedEditBlockId) {
+            state.selectedEditBlockId = blockId;
+            cell.classList.add("tt-edit-selected");
+          } else if (state.selectedEditBlockId === blockId) {
+            state.selectedEditBlockId = null;
+            cell.classList.remove("tt-edit-selected");
+          } else {
+            exchangeSelectedBlock(cell);
+          }
+        } else {
+          exchangeSelectedBlock(cell);
+        }
+      });
+    });
+  }
+
+  function exchangeSelectedBlock(targetCell) {
+    if (!state.selectedEditBlockId) return;
+    const selected = state.solution.blocks.find((b) => b.id === state.selectedEditBlockId);
+    if (!selected) return;
+
+    const targetDay = parseInt(targetCell.dataset.editDay, 10);
+    const targetSlot = parseInt(targetCell.dataset.editSlot, 10);
+    const targetBlock = state.solution.blocks.find((b) => b.id === targetCell.dataset.editBlock);
+    const targetSourceDay = targetBlock?.day;
+    const targetSourceSlot = targetBlock?.startSlot;
+
+    if (targetSlot + selected.duration > state.solution.slots.length) {
+      state.editError = "แลกคาบไม่ได้: คาบนี้มีหลายชั่วโมง เกินจำนวนคาบของวัน";
+      state.selectedEditBlockId = null;
+      render();
+      return;
+    }
+
+    const sourceDay = selected.day;
+    const sourceSlot = selected.startSlot;
+    selected.day = targetDay;
+    selected.startSlot = targetSlot;
+
+    if (targetBlock && targetBlock.id !== selected.id) {
+      targetBlock.day = sourceDay;
+      targetBlock.startSlot = sourceSlot;
+    }
+
+    const error = validateEditedBlocks(state.solution.blocks);
+    if (error) {
+      selected.day = sourceDay;
+      selected.startSlot = sourceSlot;
+      if (targetBlock) {
+        targetBlock.day = targetSourceDay;
+        targetBlock.startSlot = targetSourceSlot;
+      }
+      state.editError = `แลกคาบไม่ได้: ${error}`;
+      state.selectedEditBlockId = null;
+      render();
+      return;
+    }
+
+    state.selectedEditBlockId = null;
+    state.editError = "";
+    render();
+  }
+
   function renderScreenTimetableMatrix(filterFn, mode) {
     const slots = state.solution.slots;
     const raw = Array.from({ length: 5 }, () => Array(slots.length).fill(null));
@@ -341,7 +488,7 @@
           if (s === 4) tds.push('<td class="tt-lunch-col"></td>');
           const b = row[s];
           if (!b) {
-            tds.push('<td class="tt-empty"></td>');
+            tds.push(`<td class="tt-empty ${state.timetableEditing ? "tt-edit-cell" : ""}" ${state.timetableEditing ? `data-edit-day="${dIdx}" data-edit-slot="${s}"` : ""}></td>`);
             s++;
             continue;
           }
@@ -377,7 +524,7 @@
           }
 
           tds.push(`
-            <td colspan="${span}" style="padding:3px;">
+            <td colspan="${span}" class="${state.timetableEditing ? "tt-edit-cell" : ""}" style="padding:3px;" ${state.timetableEditing ? `data-edit-block="${esc(b.id)}" data-edit-day="${dIdx}" data-edit-slot="${s}"` : ""}>
               <div class="tt-block ${cls}">
                 <div class="tt-code">
                   <span>${esc(b.courseCode)}</span>
@@ -395,9 +542,23 @@
       })
       .join("");
 
+    const editToolbar =
+      state.currentUser?.role === "admin"
+        ? `<div class="tt-edit-toolbar">
+            ${state.timetableEditing
+              ? `<span class="tt-edit-status">โหมดแก้ไข: เริ่ม 08:00 เป็นลำดับแรก อนุญาตเว้นคาบเมื่อห้องเต็มหรือคาบเรียนชนกัน</span>
+                 ${state.editError ? `<span class="tt-edit-error">${esc(state.editError)}</span>` : ""}
+                 <button class="btn btn-success btn-sm" type="button" id="tt-edit-save">บันทึกตาราง</button>
+                 <button class="btn btn-sm" type="button" id="tt-edit-cancel">ยกเลิก</button>`
+              : `<button class="btn btn-primary btn-sm" type="button" id="tt-edit-toggle">แก้ไขตารางสอน</button>`}
+          </div>`
+        : "";
+
+    queueMicrotask(bindTimetableEditEvents);
     return `
+      ${editToolbar}
       <div class="timetable-scroll">
-        <table class="tt-table">
+        <table class="tt-table ${state.timetableEditing ? "tt-table-editing" : ""}">
           <thead><tr>${headCells.join("")}</tr></thead>
           <tbody>${bodyRows}</tbody>
         </table>
@@ -569,7 +730,7 @@
         <div class="card-header">
           <div class="filter-bar">
             <label for="sel-group"><strong>เลือกกลุ่มเรียน:</strong></label>
-            <select id="sel-group" class="select">${options}</select>
+            <select id="sel-group" class="select" ${state.currentUser?.role === "student" ? "disabled" : ""}>${options}</select>
             <span class="badge badge-primary">รหัส: ${esc(group.id)}</span>
             <span class="badge badge-purple">ผู้เรียน ${group.size} คน</span>
             <span class="badge badge-success">${groupEnrollments.length} วิชา / ${totalHours} ชม. (${totalCredits} หน่วยกิต)</span>
@@ -691,7 +852,7 @@
             <label><strong>แผนก:</strong></label>
             <select id="sel-teacher-dept" class="select">${deptOpts}</select>
             <label><strong>ครูผู้สอน:</strong></label>
-            <select id="sel-teacher" class="select">${teacherOpts}</select>
+            <select id="sel-teacher" class="select" ${state.currentUser?.role === "teacher" ? "disabled" : ""}>${teacherOpts}</select>
             <span class="badge badge-primary">สังกัด: ${esc(teacher.department)}</span>
             <span class="badge badge-success">ภาระงานสอน: ${totalHours} ชม./สัปดาห์</span>
           </div>
@@ -1101,13 +1262,15 @@
 
     document.getElementById("cfg-slots").addEventListener("change", (e) => {
       state.settings.slotsPerDay = parseInt(e.target.value, 10) || 8;
-      loadAndSolve(false);
+      localStorage.removeItem("tt_saved_timetable_blocks");
+      loadAndSolve(false, false);
       render();
     });
 
     document.getElementById("btn-reset-default").addEventListener("click", () => {
       state.csvStrings = { ...window.DEFAULT_CSV_DATA };
-      loadAndSolve(true);
+      localStorage.removeItem("tt_saved_timetable_blocks");
+      loadAndSolve(true, false);
       render();
     });
 
@@ -1119,7 +1282,8 @@
         const reader = new FileReader();
         reader.onload = () => {
           state.csvStrings[key] = String(reader.result || "");
-          loadAndSolve(false);
+          localStorage.removeItem("tt_saved_timetable_blocks");
+          loadAndSolve(false, false);
           render();
         };
         reader.readAsText(file, "UTF-8");

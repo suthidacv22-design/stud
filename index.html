@@ -9,39 +9,6 @@
 </head>
 
 <body>
-  <div id="login-screen" class="login-screen" aria-label="เข้าสู่ระบบ">
-    <div class="login-card">
-      <div class="login-brand">
-        <span class="login-brand-badge">วิทยาลัยการอาชีพแพร่</span>
-        <h1>ระบบจัดตารางสอนอัตโนมัติ</h1>
-        <p>เข้าสู่ระบบเพื่อใช้งานตามสิทธิ์ของคุณ</p>
-      </div>
-      <form id="login-form" class="login-form">
-        <label for="login-role">ประเภทผู้ใช้</label>
-        <select id="login-role" class="select">
-          <option value="student">นักเรียน</option>
-          <option value="teacher">อาจารย์</option>
-          <option value="admin">ผู้ดูแลระบบ</option>
-        </select>
-
-        <label for="login-username">ชื่อผู้ใช้</label>
-        <input id="login-username" class="input" type="text" autocomplete="username" placeholder="ชื่อผู้ใช้" required />
-
-        <label for="login-password">รหัสผ่าน</label>
-        <input id="login-password" class="input" type="password" autocomplete="current-password" placeholder="รหัสผ่าน" required />
-
-        <div id="login-error" class="login-error" role="alert"></div>
-        <button type="submit" class="btn btn-primary login-submit">เข้าสู่ระบบ</button>
-      </form>
-      <div class="login-demo">
-        <strong>บัญชีทดลอง</strong>
-        <span>นักเรียน: student / student123</span>
-        <span>อาจารย์: teacher / teacher123</span>
-        <span>ผู้ดูแล: admin / admin123</span>
-      </div>
-    </div>
-  </div>
-
   <div class="app-shell">
     <aside class="sidebar">
       <div class="brand">
@@ -60,7 +27,7 @@
       </nav>
 
       <div class="sidebar-footer">
-        <button class="btn btn-primary" id="btn-run-solver" style="width:100%">⚡ จัดตารางสอนอัตโนมัติใหม่</button>
+        <button class="btn btn-primary" id="btn-run-solver" style="width:100%" title="จัดคาบตั้งแต่ 08:00 ลดคาบว่างและเปลี่ยนตึก">⚡ จัดตารางอัตโนมัติ (เริ่ม 08:00)</button>
       </div>
     </aside>
 

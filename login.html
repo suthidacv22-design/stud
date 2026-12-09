@@ -25,8 +25,8 @@
           <option value="admin">ผู้ดูแลระบบ</option>
         </select>
 
-        <label for="login-username">ชื่อผู้ใช้</label>
-        <input id="login-username" class="input" type="text" autocomplete="username" placeholder="ชื่อผู้ใช้" required />
+        <label for="login-identity">ผู้ใช้งานรายบุคคล</label>
+        <select id="login-identity" class="select"></select>
 
         <label for="login-password">รหัสผ่าน</label>
         <input id="login-password" class="input" type="password" autocomplete="current-password" placeholder="รหัสผ่าน" required />
@@ -36,26 +36,75 @@
       </form>
 
       <div class="login-demo">
-        <strong>บัญชีทดลอง</strong>
-        <span>นักเรียน: student / student123</span>
-        <span>อาจารย์: teacher / teacher123</span>
+        <strong>รูปแบบรหัสผ่านเริ่มต้น</strong>
+        <span>นักเรียน: รหัสกลุ่ม + <b>123</b></span>
+        <span>อาจารย์: รหัสครู + <b>123</b></span>
         <span>ผู้ดูแล: admin / admin123</span>
       </div>
     </div>
   </main>
 
+  <script src="js/default-data.js"></script>
+  <script src="js/csv-parser.js"></script>
   <script>
+    const dataset = window.CSVParser.normalizeDataset(window.DEFAULT_CSV_DATA);
+
     const accounts = {
-      student: { username: "student", password: "student123", label: "นักเรียน" },
-      teacher: { username: "teacher", password: "teacher123", label: "อาจารย์" },
       admin: { username: "admin", password: "admin123", label: "ผู้ดูแลระบบ" }
     };
+
+    for (const teacher of dataset.teachers) {
+      accounts[`teacher:${teacher.id}`] = {
+        username: teacher.id,
+        password: `${teacher.id}123`,
+        label: "อาจารย์",
+        displayName: teacher.name
+      };
+    }
+    for (const group of dataset.studentGroups) {
+      accounts[`student:${group.id}`] = {
+        username: group.id,
+        password: `${group.id}123`,
+        label: "นักเรียน",
+        displayName: group.displayName
+      };
+    }
+
+    function esc(str) {
+      return String(str == null ? "" : str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function renderIdentityOptions() {
+      const role = document.getElementById("login-role").value;
+      const identity = document.getElementById("login-identity");
+
+      if (role === "admin") {
+        identity.innerHTML = '<option value="admin">ผู้ดูแลระบบ (admin)</option>';
+        return;
+      }
+
+      const prefix = `${role}:`;
+      identity.innerHTML = Object.entries(accounts)
+        .filter(([key]) => key.startsWith(prefix))
+        .map(([key, account]) =>
+          `<option value="${esc(key)}">${esc(account.username)} — ${esc(account.displayName || account.username)}</option>`
+        )
+        .join("");
+    }
+
+    document.getElementById("login-role").addEventListener("change", renderIdentityOptions);
+    renderIdentityOptions();
 
     const savedUser = sessionStorage.getItem("tt_current_user");
     if (savedUser) {
       try {
         const parsed = JSON.parse(savedUser);
-        if (accounts[parsed.role]) window.location.replace("index.html");
+        if (["student", "teacher", "admin"].includes(parsed.role)) {
+          window.location.replace("index.html");
+        }
       } catch (_) {
         sessionStorage.removeItem("tt_current_user");
       }
@@ -64,20 +113,23 @@
     document.getElementById("login-form").addEventListener("submit", (event) => {
       event.preventDefault();
       const role = document.getElementById("login-role").value;
-      const username = document.getElementById("login-username").value.trim();
+      const accountKey = role === "admin"
+        ? "admin"
+        : document.getElementById("login-identity").value;
       const password = document.getElementById("login-password").value;
-      const account = accounts[role];
+      const account = accounts[accountKey];
       const error = document.getElementById("login-error");
 
-      if (!account || username !== account.username || password !== account.password) {
-        error.textContent = "ชื่อผู้ใช้ รหัสผ่าน หรือประเภทผู้ใช้ไม่ถูกต้อง";
+      if (!account || password !== account.password) {
+        error.textContent = "รหัสผ่านหรือผู้ใช้งานรายบุคคลไม่ถูกต้อง";
         return;
       }
 
       sessionStorage.setItem("tt_current_user", JSON.stringify({
         role,
-        username,
-        label: account.label
+        username: account.username,
+        label: account.label,
+        displayName: account.displayName || account.username
       }));
       window.location.replace("index.html");
     });
