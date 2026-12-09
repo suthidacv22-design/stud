@@ -186,7 +186,7 @@ window.PDFExporter = (function () {
     }
 
   
-    }
+    
 
   function renderTeacherPrintPage(teacher, dataset, solution, meta) {
     const slots = solution.slots;
