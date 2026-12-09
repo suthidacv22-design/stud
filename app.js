@@ -1139,11 +1139,13 @@
                      <option value="room" ${state.pdfMode === "room" ? "selected" : ""}>3. ตารางการใช้ห้องเรียน (${state.dataset.rooms.length} ตาราง)</option>`}
             </select>
 
-            <label><strong>ขอบเขต:</strong></label>
-            <select id="pdf-scope-sel" class="select">
-              <option value="single" ${state.pdfScope === "single" ? "selected" : ""}>เฉพาะตารางที่เลือก (1 หน้า)</option>
-              ${state.currentUser?.role === "admin" ? `<option value="all" ${state.pdfScope === "all" ? "selected" : ""}>ทั้งหมดในประเภทนี้ (1 หน้าต่อ 1 ตาราง)</option>` : ""}
-            </select>
+            ${state.currentUser?.role === "admin"
+              ? `<label><strong>ขอบเขต:</strong></label>
+                 <select id="pdf-scope-sel" class="select">
+                   <option value="single" ${state.pdfScope === "single" ? "selected" : ""}>เฉพาะตารางที่เลือก (1 หน้า)</option>
+                   <option value="all" ${state.pdfScope === "all" ? "selected" : ""}>ทั้งหมดในประเภทนี้ (1 หน้าต่อ 1 ตาราง)</option>
+                 </select>`
+              : `<span class="badge badge-primary">เฉพาะตารางของฉัน (1 หน้า)</span>`}
 
             ${itemSelector}
           </div>
@@ -1168,7 +1170,7 @@
       else state.pdfMode = e.target.value;
       render();
     });
-    document.getElementById("pdf-scope-sel").addEventListener("change", (e) => {
+    document.getElementById("pdf-scope-sel")?.addEventListener("change", (e) => {
       state.pdfScope =
         state.currentUser?.role === "admin" && e.target.value === "all"
           ? "all"
