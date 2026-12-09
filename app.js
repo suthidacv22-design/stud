@@ -737,7 +737,7 @@
           </div>
           <div class="filter-bar">
             <button class="btn btn-primary btn-sm" id="btn-print-group-one">🖨️ Export PDF กลุ่มนี้ (1 หน้า)</button>
-            <button class="btn btn-success btn-sm" id="btn-print-group-all">🖨️ Export PDF ทุกกลุ่ม (${state.dataset.studentGroups.length} หน้า)</button>
+            ${state.currentUser?.role === "admin" ? `<button class="btn btn-success btn-sm" id="btn-print-group-all">🖨️ Export PDF ทุกกลุ่ม (${state.dataset.studentGroups.length} หน้า)</button>` : ""}
           </div>
         </div>
         ${renderScreenTimetableMatrix((b) => b.groupId === group.id, "group")}
@@ -776,7 +776,7 @@
     document.getElementById("btn-print-group-one").addEventListener("click", () => {
       printPages("group", "single");
     });
-    document.getElementById("btn-print-group-all").addEventListener("click", () => {
+    document.getElementById("btn-print-group-all")?.addEventListener("click", () => {
       printPages("group", "all");
     });
   }
@@ -858,7 +858,7 @@
           </div>
           <div class="filter-bar">
             <button class="btn btn-primary btn-sm" id="btn-print-teacher-one">🖨️ Export PDF ครูท่านนี้ (1 หน้า)</button>
-            <button class="btn btn-success btn-sm" id="btn-print-teacher-all">🖨️ Export PDF ครูทุกคน (${state.dataset.teachers.length} หน้า)</button>
+            ${state.currentUser?.role === "admin" ? `<button class="btn btn-success btn-sm" id="btn-print-teacher-all">🖨️ Export PDF ครูทุกคน (${state.dataset.teachers.length} หน้า)</button>` : ""}
           </div>
         </div>
         ${renderScreenTimetableMatrix((b) => b.teacherId === teacher.id, "teacher")}
@@ -898,7 +898,7 @@
     document.getElementById("btn-print-teacher-one").addEventListener("click", () => {
       printPages("teacher", "single");
     });
-    document.getElementById("btn-print-teacher-all").addEventListener("click", () => {
+    document.getElementById("btn-print-teacher-all")?.addEventListener("click", () => {
       printPages("teacher", "all");
     });
   }
@@ -983,7 +983,7 @@
           </div>
           <div class="filter-bar">
             <button class="btn btn-primary btn-sm" id="btn-print-room-one">🖨️ Export PDF ห้องนี้ (1 หน้า)</button>
-            <button class="btn btn-success btn-sm" id="btn-print-room-all">🖨️ Export PDF ทุกห้อง (${state.dataset.rooms.length} หน้า)</button>
+            ${state.currentUser?.role === "admin" ? `<button class="btn btn-success btn-sm" id="btn-print-room-all">🖨️ Export PDF ทุกห้อง (${state.dataset.rooms.length} หน้า)</button>` : ""}
           </div>
         </div>
         ${renderScreenTimetableMatrix((b) => b.roomId === room.id, "room")}
@@ -1023,18 +1023,23 @@
     document.getElementById("btn-print-room-one").addEventListener("click", () => {
       printPages("room", "single");
     });
-    document.getElementById("btn-print-room-all").addEventListener("click", () => {
+    document.getElementById("btn-print-room-all")?.addEventListener("click", () => {
       printPages("room", "all");
     });
   }
 
   function buildPrintHtml(mode, scope) {
     const meta = state.settings;
+    if (state.currentUser?.role !== "admin" && scope === "all") scope = "single";
+    if (state.currentUser?.role === "student") mode = "group";
+    if (state.currentUser?.role === "teacher") mode = "teacher";
     if (mode === "group") {
       const list =
         scope === "all"
           ? state.dataset.studentGroups
-          : [state.dataset.groupById[state.selectedGroupId] || state.dataset.studentGroups[0]];
+          : state.currentUser?.role === "student"
+            ? [state.dataset.groupById[state.currentUser.username] || state.dataset.studentGroups[0]]
+            : [state.dataset.groupById[state.selectedGroupId] || state.dataset.studentGroups[0]];
       return list
         .filter(Boolean)
         .map((g) => window.PDFExporter.renderGroupPrintPage(g, state.dataset, state.solution, meta))
@@ -1044,7 +1049,9 @@
       const list =
         scope === "all"
           ? state.dataset.teachers
-          : [state.dataset.teacherById[state.selectedTeacherId] || state.dataset.teachers[0]];
+          : state.currentUser?.role === "teacher"
+            ? [state.dataset.teacherById[state.currentUser.username] || state.dataset.teachers[0]]
+            : [state.dataset.teacherById[state.selectedTeacherId] || state.dataset.teachers[0]];
       return list
         .filter(Boolean)
         .map((t) => window.PDFExporter.renderTeacherPrintPage(t, state.dataset, state.solution, meta))
@@ -1061,6 +1068,10 @@
   }
 
   function printPages(mode, scope) {
+    if (state.currentUser?.role !== "admin" && scope === "all") {
+      alert("สิทธิ์นี้อนุญาตให้ Export ตารางที่เลือกได้เพียงหน้าเดียวเท่านั้น");
+      return;
+    }
     const printRoot = document.getElementById("print-root");
     printRoot.innerHTML = buildPrintHtml(mode, scope);
     setTimeout(() => {
@@ -1069,11 +1080,22 @@
   }
 
   function renderPdfCenter(container) {
+    if (state.currentUser?.role !== "admin" && state.pdfScope === "all") {
+      state.pdfScope = "single";
+    }
+    if (state.currentUser?.role === "student") state.pdfMode = "group";
+    if (state.currentUser?.role === "teacher") state.pdfMode = "teacher";
     const previewHtml = buildPrintHtml(state.pdfMode, state.pdfScope);
 
     let itemSelector = "";
     if (state.pdfScope === "single") {
-      if (state.pdfMode === "group") {
+      if (state.currentUser?.role === "student") {
+        const group = state.dataset.groupById[state.currentUser.username];
+        itemSelector = `<span class="badge badge-primary">${esc(group ? group.displayName : state.currentUser.username)}</span>`;
+      } else if (state.currentUser?.role === "teacher") {
+        const teacher = state.dataset.teacherById[state.currentUser.username];
+        itemSelector = `<span class="badge badge-primary">${esc(teacher ? teacher.name : state.currentUser.username)}</span>`;
+      } else if (state.pdfMode === "group") {
         itemSelector = `<select id="pdf-item-sel" class="select">${state.dataset.studentGroups
           .map(
             (g) =>
@@ -1103,15 +1125,19 @@
           <div class="filter-bar">
             <label><strong>ประเภทตาราง:</strong></label>
             <select id="pdf-mode-sel" class="select">
-              <option value="group" ${state.pdfMode === "group" ? "selected" : ""}>1. ตารางกลุ่มเรียน (${state.dataset.studentGroups.length} ตาราง)</option>
-              <option value="teacher" ${state.pdfMode === "teacher" ? "selected" : ""}>2. ตารางสอนครูผู้สอน (${state.dataset.teachers.length} ตาราง)</option>
-              <option value="room" ${state.pdfMode === "room" ? "selected" : ""}>3. ตารางการใช้ห้องเรียน (${state.dataset.rooms.length} ตาราง)</option>
+              ${state.currentUser?.role === "student"
+                ? `<option value="group" selected>ตารางกลุ่มเรียนของฉัน</option>`
+                : state.currentUser?.role === "teacher"
+                  ? `<option value="teacher" selected>ตารางสอนของฉัน</option>`
+                  : `<option value="group" ${state.pdfMode === "group" ? "selected" : ""}>1. ตารางกลุ่มเรียน (${state.dataset.studentGroups.length} ตาราง)</option>
+                     <option value="teacher" ${state.pdfMode === "teacher" ? "selected" : ""}>2. ตารางสอนครูผู้สอน (${state.dataset.teachers.length} ตาราง)</option>
+                     <option value="room" ${state.pdfMode === "room" ? "selected" : ""}>3. ตารางการใช้ห้องเรียน (${state.dataset.rooms.length} ตาราง)</option>`}
             </select>
 
             <label><strong>ขอบเขต:</strong></label>
             <select id="pdf-scope-sel" class="select">
               <option value="single" ${state.pdfScope === "single" ? "selected" : ""}>เฉพาะตารางที่เลือก (1 หน้า)</option>
-              <option value="all" ${state.pdfScope === "all" ? "selected" : ""}>ทั้งหมดในประเภทนี้ (1 หน้าต่อ 1 ตาราง)</option>
+              ${state.currentUser?.role === "admin" ? `<option value="all" ${state.pdfScope === "all" ? "selected" : ""}>ทั้งหมดในประเภทนี้ (1 หน้าต่อ 1 ตาราง)</option>` : ""}
             </select>
 
             ${itemSelector}
