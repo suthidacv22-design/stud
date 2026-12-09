@@ -96,96 +96,97 @@ window.PDFExporter = (function () {
     return ths.join("");
   }
 
-  function renderGroupPrintPage(group, dataset, solution, meta) {
-    const slots = solution.slots;
-    const { raw } = buildGridLookup(
-      solution.blocks,
-      (b) => b.groupId === group.id,
-      slots.length
-    );
+    function renderGroupPrintPage(group, dataset, solution, meta) {
+          const slots = solution.slots;
+          const { raw } = buildGridLookup(
+                  solution.blocks,
+                  (b) => b.groupId === group.id,
+                  slots.length
+                );
 
-    const groupEnrollments = solution.enrollments.filter((e) => e.groupId === group.id);
-    const totalHours = groupEnrollments.reduce((acc, e) => acc + e.totalHours, 0);
-    const totalCredits = groupEnrollments.reduce((acc, e) => acc + e.credits, 0);
-    const samplePlan = groupEnrollments[0];
-    const termLabel = samplePlan
-      ? `ภาคเรียนที่ ${samplePlan.semester} ปีการศึกษา ${samplePlan.academicYear}`
-      : meta.semesterLabel;
+          const groupEnrollments = solution.enrollments.filter((e) => e.groupId === group.id);
+          const totalHours = groupEnrollments.reduce((acc, e) => acc + e.totalHours, 0);
+          const totalCredits = groupEnrollments.reduce((acc, e) => acc + e.credits, 0);
+          const samplePlan = groupEnrollments[0];
+          const termLabel = samplePlan
+            ? `ภาคเรียนที่ ${samplePlan.semester} ปีการศึกษา ${samplePlan.academicYear}`
+                  : meta.semesterLabel;
 
-    const rowsHtml = solution.days
-      .map((d, idx) => {
-        return `<tr>
-          <td class="pdf-day-cell">${esc(d.label)}</td>
-          ${renderGridCells(raw[idx], slots, dataset, "group")}
-        </tr>`;
-      })
-      .join("");
+          const rowsHtml = solution.days
+            .map((d, idx) => {
+                      return `<tr>
+                                <td class="pdf-day-cell">${esc(d.label)}</td>
+                                          ${renderGridCells(raw[idx], slots, dataset, "group")}
+                                                  </tr>`;
+            })
+            .join("");
 
-    const summaryRows = groupEnrollments
-      .map((e, i) => {
-        const teacher = dataset.teacherById[e.assignedTeacherId];
-        const blocksForEnr = solution.blocks.filter((b) => b.enrollmentId === e.id);
-        const roomList = [...new Set(blocksForEnr.map((b) => b.roomId))].join(", ");
-        const schedHrs = solution.audit.scheduledHoursByEnr[e.id] || 0;
-        const ok = schedHrs === e.totalHours;
-        return `<tr>
-          <td class="c">${i + 1}</td>
-          <td class="c">${esc(e.courseCode)}</td>
-          <td>${esc(e.courseName)}</td>
-          <td class="c">${e.theoryHours}-${e.labHours}-${e.credits}</td>
-          <td>${esc(teacher ? teacher.name : e.assignedTeacherId)}</td>
-          <td class="c">${esc(roomList)}</td>
-          <td class="c">${ok ? `จัดแล้ว ✓ (${schedHrs}/${e.totalHours})` : `ขาด (${schedHrs}/${e.totalHours})`}</td>
-        </tr>`;
-      })
-      .join("");
+          const summaryRows = groupEnrollments
+            .map((e, i) => {
+                      const teacher = dataset.teacherById[e.assignedTeacherId];
+                      const blocksForEnr = solution.blocks.filter((b) => b.enrollmentId === e.id);
+                      const roomList = [...new Set(blocksForEnr.map((b) => b.roomId))].join(", ");
+                      const schedHrs = solution.audit.scheduledHoursByEnr[e.id] || 0;
+                      const ok = schedHrs === e.totalHours;
+                      return `<tr>
+                                <td class="pdf-group-course-cell">
+                                            <div><span class="pdf-group-course-index">${i + 1}.</span> <b>${esc(e.courseCode)}</b> ${esc(e.courseName)}</div>
+                                                        <div class="pdf-group-course-meta">${esc(teacher ? teacher.name : e.assignedTeacherId)} · ห้อง ${esc(roomList || "—")}</div>
+                                                                  </td>
+                                                                            <td class="c">
+                                                                                        <div>${e.theoryHours}-${e.labHours}-${e.credits}</div>
+                                                                                                    <div class="${ok ? "pdf-group-status-complete" : "pdf-group-status-missing"}">${ok ? `ครบ ${schedHrs}/${e.totalHours}` : `ขาด ${schedHrs}/${e.totalHours}`}</div>
+                                                                                                              </td>
+                                                                                                                      </tr>`;
+            })
+            .join("");
 
-    return `
-      <section class="print-page">
-        <div class="pdf-header">
-          <div class="pdf-title-block">
-            <div class="pdf-school">${esc(meta.schoolName)} — ${esc(termLabel)}</div>
-            <h2 class="pdf-title">ตารางเรียนกลุ่มเรียน: ${esc(group.displayName)} | รหัสกลุ่มเรียน: ${esc(group.id)}</h2>
-          </div>
-          <div class="pdf-badges">
-            <span>สาขาวิชา: <b>${esc(group.major)}</b></span>
-            <span>จำนวนผู้เรียน: <b>${group.size} คน</b></span>
-            <span>รวม: <b>${groupEnrollments.length} วิชา / ${totalHours} ชม./สัปดาห์ (${totalCredits} หน่วยกิต)</b></span>
-          </div>
-        </div>
+          return `
+                <section class="print-page pdf-group-print-page">
+                        <div class="pdf-header">
+                                  <div class="pdf-title-block">
+                                              <div class="pdf-school">${esc(meta.schoolName)} — ${esc(termLabel)}</div>
+                                                          <h2 class="pdf-title">ตารางเรียนกลุ่มเรียน: ${esc(group.displayName)} | รหัสกลุ่มเรียน: ${esc(group.id)}</h2>
+                                                                    </div>
+                                                                              <div class="pdf-badges">
+                                                                                          <span>สาขาวิชา: <b>${esc(group.major)}</b></span>
+                                                                                                      <span>จำนวนผู้เรียน: <b>${group.size} คน</b></span>
+                                                                                                                  <span>รวม: <b>${groupEnrollments.length} วิชา / ${totalHours} ชม./สัปดาห์ (${totalCredits} หน่วยกิต)</b></span>
+                                                                                                                            </div>
+                                                                                                                                    </div>
+                                                                                                                                    
+                                                                                                                                            <div class="pdf-group-layout">
+                                                                                                                                                      <div class="pdf-group-grid-wrap">
+                                                                                                                                                                  <table class="pdf-grid-table">
+                                                                                                                                                                                <thead><tr>${renderTimeHeader(slots)}</tr></thead>
+                                                                                                                                                                                              <tbody>${rowsHtml}</tbody>
+                                                                                                                                                                                                          </table>
+                                                                                                                                                                                                                    </div>
+                                                                                                                                                                                                                              <aside class="pdf-group-summary-panel">
+                                                                                                                                                                                                                                          <div class="pdf-section-label">สรุปรายวิชาตามแผนการเรียน (ครบทุกรายวิชา)</div>
+                                                                                                                                                                                                                                                      <table class="pdf-summary-table pdf-group-summary-table">
+                                                                                                                                                                                                                                                                    <thead>
+                                                                                                                                                                                                                                                                                    <tr>
+                                                                                                                                                                                                                                                                                                      <th>รายวิชา / ครู / ห้อง</th>
+                                                                                                                                                                                                                                                                                                                        <th>ท-ป-น / สถานะ</th>
+                                                                                                                                                                                                                                                                                                                                        </tr>
+                                                                                                                                                                                                                                                                                                                                                      </thead>
+                                                                                                                                                                                                                                                                                                                                                                    <tbody>${summaryRows}</tbody>
+                                                                                                                                                                                                                                                                                                                                                                                </table>
+                                                                                                                                                                                                                                                                                                                                                                                          </aside>
+                                                                                                                                                                                                                                                                                                                                                                                                  </div>
+                                                                                                                                                                                                                                                                                                                                                                                                  
+                                                                                                                                                                                                                                                                                                                                                                                                          <div class="pdf-sign-box pdf-group-sign-box">
+                                                                                                                                                                                                                                                                                                                                                                                                                    <div class="pdf-sign-item"><div class="pdf-sign-line"></div><div>ผู้จัดทำตารางสอน</div></div>
+                                                                                                                                                                                                                                                                                                                                                                                                                              <div class="pdf-sign-item"><div class="pdf-sign-line"></div><div>หัวหน้าแผนกวิชา${esc(group.major)}</div></div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                        <div class="pdf-sign-item"><div class="pdf-sign-line"></div><div>รองผู้อำนวยการฝ่ายวิชาการ</div></div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                </div>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                      </section>
+                                                                                                                                                                                                                                                                                                                                                                                                                                                          `;
+    }
 
-        <table class="pdf-grid-table">
-          <thead><tr>${renderTimeHeader(slots)}</tr></thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-
-        <div class="pdf-bottom-split">
-          <div class="pdf-summary-wrap">
-            <div class="pdf-section-label">สรุปรายวิชาตามแผนการเรียน (ครบทุกรายวิชา)</div>
-            <table class="pdf-summary-table">
-              <thead>
-                <tr>
-                  <th style="width:24px">#</th>
-                  <th style="width:76px">รหัสวิชา</th>
-                  <th>ชื่อรายวิชา</th>
-                  <th style="width:46px">ท-ป-น</th>
-                  <th style="width:130px">ครูผู้สอน</th>
-                  <th style="width:75px">ห้องเรียน</th>
-                  <th style="width:82px">สถานะจัดตาราง</th>
-                </tr>
-              </thead>
-              <tbody>${summaryRows}</tbody>
-            </table>
-          </div>
-          <div class="pdf-sign-box">
-            <div class="pdf-sign-item"><div class="pdf-sign-line"></div><div>ผู้จัดทำตารางสอน</div></div>
-            <div class="pdf-sign-item"><div class="pdf-sign-line"></div><div>หัวหน้าแผนกวิชา${esc(group.major)}</div></div>
-            <div class="pdf-sign-item"><div class="pdf-sign-line"></div><div>รองผู้อำนวยการฝ่ายวิชาการ</div></div>
-          </div>
-        </div>
-      </section>
-    `;
-  }
+  
+    }
 
   function renderTeacherPrintPage(teacher, dataset, solution, meta) {
     const slots = solution.slots;
