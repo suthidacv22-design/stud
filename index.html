@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบจัดตารางสอนอัตโนมัติ — วิทยาลัยการอาชีพแพร่</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-badge">วิทยาลัยการอาชีพแพร่</span>
+        <h1>ระบบจัดตารางสอนอัตโนมัติ</h1>
+        <p id="sidebar-dataset-info">กำลังโหลดข้อมูล...</p>
+      </div>
+
+      <nav class="nav-list" id="nav-tabs">
+        <button class="nav-btn active" data-tab="dashboard"> ภาพรวมระบบ</button>
+        <button class="nav-btn" data-tab="groups"> ตารางกลุ่มเรียน</button>
+        <button class="nav-btn" data-tab="teachers"> ตารางสอนครูผู้สอน</button>
+        <button class="nav-btn" data-tab="rooms"> ตารางการใช้ห้องเรียน/พื้นที่</button>
+        <button class="nav-btn" data-tab="pdf"> ส่งออก PDF (1 หน้า/ตาราง)</button>
+        <button class="nav-btn" data-tab="data"> ข้อมูลนำเข้า &amp; อัปโหลด CSV</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-primary" id="btn-run-solver" style="width:100%">⚡ จัดตารางสอนอัตโนมัติใหม่</button>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-title">
+          <h2 id="page-title">ภาพรวมระบบตารางสอน</h2>
+          <div class="subtitle" id="page-subtitle">ประมวลผลตารางกลุ่มเรียน ตารางครู และตารางห้องเรียนให้สอดคล้องกัน 100%
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span id="status-pill" class="badge badge-success">พร้อมใช้งาน</span>
+        </div>
+      </header>
+
+      <section class="content" id="main-content">
+        <!-- Rendered dynamically by js/app.js -->
+      </section>
+    </main>
+  </div>
+
+  <!-- Dedicated 1-Page-Per-Table Print Container -->
+  <div id="print-root"></div>
+
+  <!-- Floating Timetable Assistant Chatbot -->
+  <div id="chatbot-widget"></div>
+
+  <script src="js/default-data.js"></script>
+  <script src="js/csv-parser.js"></script>
+  <script src="js/scheduler.js"></script>
+  <script src="js/pdf-export.js"></script>
+  <script src="js/chatbot.js"></script>
+  <script src="js/app.js"></script>
+</body>
+
+</html>
