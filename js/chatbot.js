@@ -424,7 +424,7 @@ window.TimetableChatbot = (function () {
       }))
     };
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(Gemini Project 2)}`;
+    encodeURIComponent(apiKey)
     const contents = (history || []).slice(-12).map((m) => ({
       role: m.role === "user" ? "user" : "model",
       parts: [{ text: m.text }]
