@@ -69,8 +69,8 @@
       const tab = button.dataset.tab;
       const allowed =
         role === "admin" ||
-        (role === "teacher" && ["dashboard", "groups", "teachers", "rooms", "pdf"].includes(tab)) ||
-        (role === "student" && ["dashboard", "groups", "pdf"].includes(tab));
+        (role === "teacher" && ["groups", "teachers", "rooms", "pdf"].includes(tab)) ||
+        (role === "student" && ["groups", "pdf"].includes(tab));
       button.style.display = allowed ? "" : "none";
     });
 
@@ -89,7 +89,7 @@
     }
 
     if (role === "student") state.activeTab = "groups";
-    if (role === "teacher" && state.activeTab === "data") state.activeTab = "dashboard";
+    if (role === "teacher") state.activeTab = "teachers";
     if (role === "student" && state.dataset) state.selectedGroupId = user.username;
     if (role === "teacher" && state.dataset) state.selectedTeacherId = user.username;
     if (shouldInitialize) initializeApplication();
@@ -147,8 +147,8 @@
     const role = state.currentUser?.role;
     const allowed =
       role === "admin" ||
-      (role === "teacher" && ["dashboard", "groups", "teachers", "rooms", "pdf"].includes(tabName)) ||
-      (role === "student" && ["dashboard", "groups", "pdf"].includes(tabName));
+      (role === "teacher" && ["groups", "teachers", "rooms", "pdf"].includes(tabName)) ||
+      (role === "student" && ["groups", "pdf"].includes(tabName));
     if (!allowed) return;
     state.activeTab = tabName;
     document.querySelectorAll(".nav-btn").forEach((b) => {
