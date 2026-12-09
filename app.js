@@ -640,7 +640,9 @@
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">ชั่วโมงการสอนครูรายแผนก (ชั่วโมง/สัปดาห์)</h3>
-          <button class="btn btn-primary btn-sm" id="dash-go-pdf">📄 ส่งออก PDF ทั้งหมด</button>
+          ${state.currentUser?.role === "admin"
+            ? `<button class="btn btn-primary btn-sm" id="dash-go-pdf">📄 ส่งออก PDF ทั้งหมด</button>`
+            : `<button class="btn btn-primary btn-sm" id="dash-go-pdf">📄 ส่งออก PDF ของฉัน</button>`}
         </div>
         <div class="dept-grid">${deptCards}</div>
       </div>
@@ -668,6 +670,9 @@
 
     document.getElementById("dash-go-pdf")?.addEventListener("click", () => {
       state.activeTab = "pdf";
+      state.pdfScope = "single";
+      if (state.currentUser?.role === "student") state.pdfMode = "group";
+      if (state.currentUser?.role === "teacher") state.pdfMode = "teacher";
       document.querySelectorAll(".nav-btn").forEach((b) => {
         b.classList.toggle("active", b.dataset.tab === "pdf");
       });
@@ -1035,7 +1040,7 @@
     if (state.currentUser?.role === "teacher") mode = "teacher";
     if (mode === "group") {
       const list =
-        scope === "all"
+        scope === "all" && state.currentUser?.role === "admin"
           ? state.dataset.studentGroups
           : state.currentUser?.role === "student"
             ? [state.dataset.groupById[state.currentUser.username] || state.dataset.studentGroups[0]]
@@ -1047,7 +1052,7 @@
     }
     if (mode === "teacher") {
       const list =
-        scope === "all"
+        scope === "all" && state.currentUser?.role === "admin"
           ? state.dataset.teachers
           : state.currentUser?.role === "teacher"
             ? [state.dataset.teacherById[state.currentUser.username] || state.dataset.teachers[0]]
@@ -1058,7 +1063,7 @@
         .join("");
     }
     const list =
-      scope === "all"
+      scope === "all" && state.currentUser?.role === "admin"
         ? state.dataset.rooms
         : [state.dataset.roomById[state.selectedRoomId] || state.dataset.rooms[0]];
     return list
@@ -1158,11 +1163,19 @@
     `;
 
     document.getElementById("pdf-mode-sel").addEventListener("change", (e) => {
-      state.pdfMode = e.target.value;
+      if (state.currentUser?.role === "student") state.pdfMode = "group";
+      else if (state.currentUser?.role === "teacher") state.pdfMode = "teacher";
+      else state.pdfMode = e.target.value;
       render();
     });
     document.getElementById("pdf-scope-sel").addEventListener("change", (e) => {
-      state.pdfScope = e.target.value;
+      state.pdfScope =
+        state.currentUser?.role === "admin" && e.target.value === "all"
+          ? "all"
+          : "single";
+      if (state.currentUser?.role !== "admin") {
+        e.target.value = "single";
+      }
       render();
     });
     document.getElementById("pdf-item-sel")?.addEventListener("change", (e) => {
@@ -1178,7 +1191,9 @@
       });
     });
     document.getElementById("pdf-do-print").addEventListener("click", () => {
-      printPages(state.pdfMode, state.pdfScope);
+      const safeScope =
+        state.currentUser?.role === "admin" ? state.pdfScope : "single";
+      printPages(state.pdfMode, safeScope);
     });
   }
 
