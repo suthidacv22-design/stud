@@ -19,6 +19,13 @@
   </noscript>
   <script>
     window.addEventListener("error", function (event) {
+      var source = event.target;
+      var failedScript = source && source.tagName === "SCRIPT" ? source.getAttribute("src") || "" : "";
+      var isRequiredScript = /(?:default-data|csv-parser|scheduler|pdf-export|app)\.js(?:\?|$)/.test(failedScript);
+      var isStartupRuntimeError = source === window && event.message &&
+        (!document.getElementById("main-content") || !document.getElementById("main-content").childElementCount);
+      if (!isRequiredScript && !isStartupRuntimeError) return;
+
       var root = document.createElement("div");
       root.id = "app-load-error";
       root.style.cssText = "position:fixed;inset:0;z-index:100000;background:#fff;display:grid;place-items:center;padding:24px;text-align:center;font-family:Tahoma,sans-serif;color:#0f172a";
@@ -44,7 +51,7 @@
       </nav>
 
       <div class="sidebar-footer">
-        <button class="btn btn-primary" id="btn-run-solver" style="width:100%" title="จัดคาบตั้งแต่ 08:00 ลดคาบว่างและเปลี่ยนตึก">⚡ จัดตารางอัตโนมัติ (เริ่ม 08:00)</button>
+        <button class="btn btn-primary" id="btn-run-solver" style="width:100%" title="ลดคาบว่างและเปลี่ยนตึก">⚡ จัดตารางอัตโนมัติ</button>
       </div>
     </aside>
 
