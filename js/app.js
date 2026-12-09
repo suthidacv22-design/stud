@@ -737,7 +737,7 @@
           </div>
           <div class="filter-bar">
             <button class="btn btn-primary btn-sm" id="btn-print-group-one">🖨️ Export PDF กลุ่มนี้ (1 หน้า)</button>
-            <button class="btn btn-success btn-sm" id="btn-print-group-all">🖨️ Export PDF ทุกกลุ่ม (${state.dataset.studentGroups.length} หน้า)</button>
+            ${state.currentUser?.role === "admin" ? `<button class="btn btn-success btn-sm" id="btn-print-group-all">🖨️ Export PDF ทุกกลุ่ม (${state.dataset.studentGroups.length} หน้า)</button>` : ""}
           </div>
         </div>
         ${renderScreenTimetableMatrix((b) => b.groupId === group.id, "group")}
@@ -776,7 +776,7 @@
     document.getElementById("btn-print-group-one").addEventListener("click", () => {
       printPages("group", "single");
     });
-    document.getElementById("btn-print-group-all").addEventListener("click", () => {
+    document.getElementById("btn-print-group-all")?.addEventListener("click", () => {
       printPages("group", "all");
     });
   }
@@ -858,7 +858,7 @@
           </div>
           <div class="filter-bar">
             <button class="btn btn-primary btn-sm" id="btn-print-teacher-one">🖨️ Export PDF ครูท่านนี้ (1 หน้า)</button>
-            <button class="btn btn-success btn-sm" id="btn-print-teacher-all">🖨️ Export PDF ครูทุกคน (${state.dataset.teachers.length} หน้า)</button>
+            ${state.currentUser?.role === "admin" ? `<button class="btn btn-success btn-sm" id="btn-print-teacher-all">🖨️ Export PDF ครูทุกคน (${state.dataset.teachers.length} หน้า)</button>` : ""}
           </div>
         </div>
         ${renderScreenTimetableMatrix((b) => b.teacherId === teacher.id, "teacher")}
@@ -898,7 +898,7 @@
     document.getElementById("btn-print-teacher-one").addEventListener("click", () => {
       printPages("teacher", "single");
     });
-    document.getElementById("btn-print-teacher-all").addEventListener("click", () => {
+    document.getElementById("btn-print-teacher-all")?.addEventListener("click", () => {
       printPages("teacher", "all");
     });
   }
