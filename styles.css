@@ -919,6 +919,94 @@ body.auth-pending #print-root {
   margin-bottom: 2px;
 }
 
+/* Group export: keep the study-plan summary beside the timetable on A4 landscape. */
+.pdf-group-layout {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    gap: 8px;
+    align-items: stretch;
+}
+
+.pdf-group-grid-wrap {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.pdf-group-grid-wrap .pdf-grid-table {
+    height: 100%;
+    margin-bottom: 0;
+}
+
+.pdf-group-summary-panel {
+    flex: 0 0 92mm;
+    width: 92mm;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid #94a3b8;
+    padding-left: 8px;
+    overflow: hidden;
+}
+
+.pdf-group-summary-table {
+    table-layout: fixed;
+    font-size: 6pt;
+    line-height: 1.12;
+}
+
+.pdf-group-summary-table th:nth-child(1) {
+    width: 72%;
+}
+
+.pdf-group-summary-table th:nth-child(2) {
+    width: 28%;
+}
+
+.pdf-group-summary-table th,
+.pdf-group-summary-table td {
+    padding: 1.5px 2px;
+    overflow-wrap: anywhere;
+}
+
+.pdf-group-course-cell {
+    line-height: 1.15;
+}
+
+.pdf-group-course-meta {
+    color: #475569;
+    font-size: 5.2pt;
+    line-height: 1.1;
+}
+
+.pdf-group-course-index {
+    color: #64748b;
+    white-space: nowrap;
+}
+
+.pdf-group-status-complete {
+    color: #166534;
+    font-weight: 700;
+}
+
+.pdf-group-status-missing {
+    color: #b91c1c;
+    font-weight: 700;
+}
+
+.pdf-group-sign-box {
+    width: auto;
+    flex-direction: row;
+    justify-content: flex-end;
+    gap: 8px;
+    font-size: 6.8pt;
+}
+
+.pdf-group-sign-box .pdf-sign-item {
+    width: 62mm;
+}
+
+
 /* Room export: keep the usage detail panel beside the timetable on A4 landscape. */
 .pdf-room-layout {
   display: flex;
