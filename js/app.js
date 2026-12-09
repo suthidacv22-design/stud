@@ -69,7 +69,7 @@
       const tab = button.dataset.tab;
       const allowed =
         role === "admin" ||
-        (role === "teacher" && ["groups", "teachers", "rooms", "pdf"].includes(tab)) ||
+        (role === "teacher" && ["teachers", "rooms", "pdf"].includes(tab)) ||
         (role === "student" && ["groups", "pdf"].includes(tab));
       button.style.display = allowed ? "" : "none";
     });
@@ -106,7 +106,7 @@
     loadAndSolve(true);
     bindGlobalEvents();
     render();
-    if (window.TimetableChatbot) {
+    if (state.currentUser?.role === "admin" && window.TimetableChatbot) {
       window.TimetableChatbot.mount(
         () => ({
           dataset: state.dataset,
@@ -147,7 +147,7 @@
     const role = state.currentUser?.role;
     const allowed =
       role === "admin" ||
-      (role === "teacher" && ["groups", "teachers", "rooms", "pdf"].includes(tabName)) ||
+      (role === "teacher" && ["teachers", "rooms", "pdf"].includes(tabName)) ||
       (role === "student" && ["groups", "pdf"].includes(tabName));
     if (!allowed) return;
     state.activeTab = tabName;
