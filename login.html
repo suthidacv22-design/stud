@@ -4,8 +4,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <title>เข้าสู่ระบบ — ระบบจัดตารางสอนอัตโนมัติ</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261212-group-summary-side" />
 </head>
 
 <body>
@@ -44,30 +47,39 @@
     </div>
   </main>
 
-  <script src="js/default-data.js"></script>
-  <script src="js/csv-parser.js"></script>
+  <script src="js/default-data.js?v=20261211"></script>
+  <script src="js/csv-parser.js?v=20261211"></script>
   <script>
-    const dataset = window.CSVParser.normalizeDataset(window.DEFAULT_CSV_DATA);
-
     const accounts = {
       admin: { username: "admin", password: "admin123", label: "ผู้ดูแลระบบ" }
     };
 
-    for (const teacher of dataset.teachers) {
-      accounts[`teacher:${teacher.id}`] = {
-        username: teacher.id,
-        password: `${teacher.id}123`,
-        label: "อาจารย์",
-        displayName: teacher.name
-      };
-    }
-    for (const group of dataset.studentGroups) {
-      accounts[`student:${group.id}`] = {
-        username: group.id,
-        password: `${group.id}123`,
-        label: "นักเรียน",
-        displayName: group.displayName
-      };
+    const errorEl = document.getElementById("login-error");
+
+    if (window.CSVParser && window.DEFAULT_CSV_DATA) {
+      try {
+        const dataset = window.CSVParser.normalizeDataset(window.DEFAULT_CSV_DATA);
+        for (const teacher of dataset.teachers) {
+          accounts[`teacher:${teacher.id}`] = {
+            username: teacher.id,
+            password: `${teacher.id}123`,
+            label: "อาจารย์",
+            displayName: teacher.name
+          };
+        }
+        for (const group of dataset.studentGroups) {
+          accounts[`student:${group.id}`] = {
+            username: group.id,
+            password: `${group.id}123`,
+            label: "นักเรียน",
+            displayName: group.displayName
+          };
+        }
+      } catch (err) {
+        errorEl.textContent = "โหลดข้อมูลรายชื่อไม่สำเร็จ: " + err.message;
+      }
+    } else {
+      errorEl.textContent = "ไม่พบไฟล์ js/default-data.js หรือ js/csv-parser.js (ยังสามารถเข้าสู่ระบบด้วย admin ได้)";
     }
 
     function esc(str) {
@@ -87,12 +99,15 @@
       }
 
       const prefix = `${role}:`;
-      identity.innerHTML = Object.entries(accounts)
+      const options = Object.entries(accounts)
         .filter(([key]) => key.startsWith(prefix))
         .map(([key, account]) =>
           `<option value="${esc(key)}">${esc(account.username)} — ${esc(account.displayName || account.username)}</option>`
-        )
-        .join("");
+        );
+
+      identity.innerHTML = options.length
+        ? options.join("")
+        : '<option value="">-- ไม่พบข้อมูลรายชื่อ --</option>';
     }
 
     document.getElementById("login-role").addEventListener("change", renderIdentityOptions);
@@ -118,10 +133,9 @@
         : document.getElementById("login-identity").value;
       const password = document.getElementById("login-password").value;
       const account = accounts[accountKey];
-      const error = document.getElementById("login-error");
 
       if (!account || password !== account.password) {
-        error.textContent = "รหัสผ่านหรือผู้ใช้งานรายบุคคลไม่ถูกต้อง";
+        errorEl.textContent = "รหัสผ่านหรือผู้ใช้งานรายบุคคลไม่ถูกต้อง";
         return;
       }
 
