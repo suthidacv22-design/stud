@@ -1,7 +1,4 @@
-/**
- * Interactive Thai Timetable Assistant Chatbot.
- * Works 100% locally against live dataset & solution state, with optional Gemini API key mode.
- */
+
 window.TimetableChatbot = (function () {
   "use strict";
 
@@ -14,6 +11,7 @@ window.TimetableChatbot = (function () {
   ];
 
   const QUICK_PROMPTS = [
+    "สวัสดี ช่วยอะไรได้บ้าง",
     "สรุปภาพรวมตารางสอน",
     "ภาระงานสอนครูรายแผนก",
     "ตรวจเช็กกิจกรรมวันพุธ",
@@ -333,8 +331,60 @@ window.TimetableChatbot = (function () {
     }
 
     // 12. Help / Fallback
+    if (/^(สวัสดี|หวัดดี|hello|hi|hey)(\s|ครับ|ค่ะ|ครับผม|คะ|นะคะ|.)*$/.test(q)) {
+      return {
+        html: "สวัสดีครับ! วันนี้ต้องการให้ช่วยเรื่องตารางสอน เรื่องทั่วไป หรือทั้งสองอย่างก็ได้ครับ"
+      };
+    }
+    if (q.includes("ชื่ออะไร") || q.includes("คุณคือใคร") || q.includes("who are you")) {
+      return {
+        html: "ผมเป็นผู้ช่วย AI ของระบบจัดตารางสอน สามารถคุยทักทาย ช่วยค้นหาและสรุปข้อมูลตารางสอน และตอบคำถามทั่วไปเบื้องต้นได้ครับ สำหรับคำตอบทั่วไปที่ซับซ้อนขึ้นสามารถเปิดโหมด Gemini ได้จากปุ่ม ⚙️"
+      };
+    }
+    if (
+      q.includes("ช่วยอะไรได้บ้าง") ||
+      q.includes("มีฟังก์ชัน") ||
+      q.includes("ทำอะไรได้บ้าง") ||
+      q.includes("คำสั่ง")
+    ) {
+      return {
+        html: `ผมช่วยได้หลายอย่างครับ:
+          <ul class="cb-list">
+            <li>สรุปภาพรวมและตรวจสอบความทับซ้อนของตารางสอน</li>
+            <li>ค้นหาตารางกลุ่มเรียน ครูผู้สอน หรือห้องเรียน</li>
+            <li>ค้นหาห้องว่างหรือครูว่างตามวันและช่วงเวลา</li>
+            <li>จัดตารางสอนใหม่ เปลี่ยนชื่อสถานศึกษา หรือเปิดหน้าส่งออก PDF</li>
+            <li>สนทนาทั่วไปเบื้องต้น โดยกด ⚙️ เพื่อเปิดโหมด Gemini สำหรับคำตอบ AI เต็มรูปแบบ</li>
+          </ul>`
+      };
+    }
+    if (/ขอบคุณ|thank/.test(q)) {
+      return {
+        html: "ยินดีครับ 😊 มีอะไรให้ช่วยเพิ่มได้ตลอดครับ"
+      };
+    }
+    if (
+      q.includes("ช่วย") ||
+      q.includes("อธิบาย") ||
+      q.includes("เขียน") ||
+      q.includes("แปล") ||
+      q.includes("แนะนำ") ||
+      q.includes("ทำอย่างไร") ||
+      q.includes("why") ||
+      q.includes("how") ||
+      q.includes("what")
+    ) {
+      return {
+        html: `ขอชี้แนะคร่าวๆ ได้ดังนี้ครับ ลองบอกหัวข้อหรือรายละเอียดเพิ่มเติมเพื่อให้ตอบตรงประเด็นได้มากขึ้น
+          <ul class="cb-list">
+            <li>งานตารางสอน: ตั้งคำถามว่า “หาห้องว่างวันจันทร์ เช้า” หรือ “สรุปภาพรวมตารางสอน”</li>
+            <li>สนทนาทั่วไปหรือการอธิบายซับซ้อน: กด <b>⚙️</b> แล้วใส่ Gemini API Key</li>
+            <li>คีย์จะถูกเก็บในเครื่องนี้และใช้รักษาบริบทการสนทนาได้</li>
+          </ul>`
+      };
+    }
     return {
-      html: `ขออภัยครับ ผมยังไม่แน่ใจคำถามนี้ ลองถามในรูปแบบตัวอย่างต่อไปนี้ได้ครับ:
+      html: `ตอนนี้ยังไม่มีคำตอบอัตโนมัติสำหรับคำถามนี้ในโหมดออฟไลน์ครับ ลองระบุหัวข้อให้ชัดขึ้น หรือใช้ Gemini สำหรับคำถามทั่วไปได้ที่ปุ่ม ⚙️
         <ul class="cb-list">
           <li>"สรุปภาพรวมตารางสอน" หรือ "ภาระงานสอนครูรายแผนก"</li>
           <li>"กลุ่ม 692010101 เรียนอะไรบ้าง" หรือ "ชย.2 วันอังคาร"</li>
@@ -348,37 +398,59 @@ window.TimetableChatbot = (function () {
   /**
    * Optional Gemini API call when the user saves their own API key in chat settings.
    */
-  async function answerWithGemini(question, apiKey, ctx) {
+  async function answerWithGemini(question, apiKey, ctx, history) {
+    const solution = ctx.solution || {};
+    const dataset = ctx.dataset || {};
+    const teachers = dataset.teachers || [];
+    const rooms = dataset.rooms || [];
+    const groups = dataset.studentGroups || [];
+    const teacherById = dataset.teacherById || {};
+    const slots = solution.slots || [];
+    const days = solution.days || [];
+    const blocks = solution.blocks || [];
     const summaryContext = {
-      audit: ctx.solution.audit,
-      groups: ctx.dataset.studentGroups.map((g) => ({ id: g.id, name: g.displayName })),
-      teachers: ctx.dataset.teachers.map((t) => ({ id: t.id, name: t.name, dept: t.department })),
-      rooms: ctx.dataset.rooms.map((r) => ({ id: r.id, name: r.name, dept: r.department, building: r.building })),
-      schedule: ctx.solution.blocks.map((b) => ({
-        day: ctx.solution.days[b.day]?.label,
-        time: `${ctx.solution.slots[b.startSlot]?.time.split("-")[0]}-${ctx.solution.slots[b.startSlot + b.duration - 1]?.time.split("-")[1]}`,
+      audit: solution.audit || null,
+      groups: groups.map((g) => ({ id: g.id, name: g.displayName })),
+      teachers: teachers.map((t) => ({ id: t.id, name: t.name, dept: t.department })),
+      rooms: rooms.map((r) => ({ id: r.id, name: r.name, dept: r.department, building: r.building })),
+      schedule: blocks.map((b) => ({
+        day: days[b.day]?.label,
+        time: `${slots[b.startSlot]?.time.split("-")[0]}-${slots[b.startSlot + b.duration - 1]?.time.split("-")[1]}`,
         hours: b.duration,
         group: b.groupId,
         course: `${b.courseCode} ${b.courseName}`,
-        teacher: ctx.dataset.teacherById[b.teacherId]?.name || b.teacherId,
+        teacher: teacherById[b.teacherId]?.name || b.teacherId,
         room: b.roomId
       }))
     };
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(Gemini Project 2)}`;
+    const contents = (history || []).slice(-12).map((m) => ({
+      role: m.role === "user" ? "user" : "model",
+      parts: [{ text: m.text }]
+    }));
+    contents.push({
+      role: "user",
+      parts: [{ text: question }]
+    });
+
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              {
-                text: `คุณคือผู้ช่วยแชทบอทของระบบจัดตารางสอนอาชีวศึกษา ตอบคำถามเป็นภาษาไทยอย่างกระชับและถูกต้องตามข้อมูลตารางสอนจริงต่อไปนี้เท่านั้น:\n${JSON.stringify(summaryContext)}\n\nคำถามผู้ใช้: ${question}`
-              }
-            ]
-          }
-        ]
+        systemInstruction: {
+          parts: [{
+            text: `คุณคือผู้ช่วย AI ที่เป็นมิตร ใช้ภาษาไทยเป็นหลัก สามารถสนทนาเรื่องทั่วไป อธิบาย แนะนำ แก้ปัญหา และช่วยงานได้อย่างธรรมชาติ
+คุณเป็นผู้ช่วยภายในระบบจัดตารางสอนอาชีวศึกษา จึงสามารถอ้างอิงข้อมูลระบบด้านล่างเมื่อคำถามเกี่ยวข้องกับตารางสอนได้
+หากคำถามเป็นเรื่องทั่วไป ให้ตอบตามความรู้ทั่วไปและไม่บังคับใช้ข้อมูลตาราง
+หากคำถามเรื่องตารางสอน ให้ตรวจสอบข้อมูลจริงด้านล่างก่อนตอบ ห้ามแต่งข้อเท็จจริงที่ไม่มีในข้อมูล
+ตอบกระชับ อ่านง่าย และรักษาบริบทการสนทนาเดิม
+
+ข้อมูลตารางสอนปัจจุบัน:
+${JSON.stringify(summaryContext)}`
+          }]
+        },
+        contents
       })
     });
 
@@ -388,7 +460,15 @@ window.TimetableChatbot = (function () {
     const data = await res.json();
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
     if (!text) throw new Error("Empty response");
-    return esc(text).replace(/\n/g, "<br/>");
+    return text;
+  }
+
+  function formatAiText(text) {
+    return esc(text)
+      .replace(/\r\n/g, "\n")
+      .replace(/\n/g, "<br>")
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
   }
 
   function mount(getContext, actions) {
@@ -396,6 +476,7 @@ window.TimetableChatbot = (function () {
     if (!root) return;
 
     const savedKey = localStorage.getItem("tt_gemini_api_key") || "";
+    const conversationHistory = [];
 
     root.innerHTML = `
       <button class="cb-fab" id="cb-toggle" title="ผู้ช่วยตารางสอน">
@@ -408,13 +489,14 @@ window.TimetableChatbot = (function () {
             <div class="cb-sub" id="cb-mode-label">${savedKey ? "โหมด AI (Gemini) + ข้อมูลสด" : "โหมดออฟไลน์อัจฉริยะ (ข้อมูลสด 100%)"}</div>
           </div>
           <div class="cb-header-actions">
+            <button class="cb-icon-btn" id="cb-clear-btn" title="เริ่มบทสนทนาใหม่">↻</button>
             <button class="cb-icon-btn" id="cb-settings-btn" title="ตั้งค่า Gemini API Key">⚙️</button>
             <button class="cb-icon-btn" id="cb-close-btn" title="ปิดหน้าต่างแชท">✕</button>
           </div>
         </div>
 
         <div class="cb-settings" id="cb-settings-panel" style="display:none;">
-          <label for="cb-api-key">Gemini API Key (ไม่บังคับ — เว้นว่างเพื่อใช้โหมดออฟไลน์):</label>
+          <label for="cb-api-key">Gemini API Key (สำหรับสนทนาทั่วไปและความจำต่อเนื่อง — เว้นว่างเพื่อใช้โหมดออฟไลน์):</label>
           <div class="cb-settings-row">
             <input type="password" id="cb-api-key" class="input" placeholder="AIza..." value="${esc(savedKey)}" />
             <button class="btn btn-primary btn-sm" id="cb-save-key">บันทึก</button>
@@ -424,7 +506,7 @@ window.TimetableChatbot = (function () {
         <div class="cb-messages" id="cb-messages">
           <div class="cb-msg cb-msg-bot">
             <div class="cb-bubble">
-              สวัสดีครับ! ผมคือผู้ช่วยตรวจสอบและจัดการตารางสอน ถามข้อมูลกลุ่มเรียน ครู ห้องเรียน ห้องว่าง หรือสั่งจัดตารางใหม่ได้เลยครับ 👇
+              สวัสดีครับ! ผมคุยเรื่องทั่วไป ตอบคำถาม อธิบาย หรือช่วยวิเคราะห์ข้อมูลตารางสอนได้ บอกสิ่งที่ต้องการได้เลยครับ 👇
             </div>
           </div>
         </div>
@@ -443,6 +525,7 @@ window.TimetableChatbot = (function () {
     const drawer = document.getElementById("cb-drawer");
     const toggleBtn = document.getElementById("cb-toggle");
     const closeBtn = document.getElementById("cb-close-btn");
+    const clearBtn = document.getElementById("cb-clear-btn");
     const settingsBtn = document.getElementById("cb-settings-btn");
     const settingsPanel = document.getElementById("cb-settings-panel");
     const messagesEl = document.getElementById("cb-messages");
@@ -483,6 +566,8 @@ window.TimetableChatbot = (function () {
       const q = text.trim();
       if (!q) return;
       appendMessage("user", esc(q));
+      const previousHistory = conversationHistory.slice();
+      conversationHistory.push({ role: "user", text: q });
       inputEl.value = "";
 
       const ctx = getContext();
@@ -497,24 +582,35 @@ window.TimetableChatbot = (function () {
       if (apiKey && !isCommand) {
         const loadingMsg = appendMessage("bot", "⏳ กำลังวิเคราะห์ข้อมูลตารางสอน...");
         try {
-          const aiHtml = await answerWithGemini(q, apiKey, ctx);
+          const aiText = await answerWithGemini(q, apiKey, ctx, previousHistory);
           loadingMsg.remove();
-          appendMessage("bot", aiHtml);
+          appendMessage("bot", formatAiText(aiText));
+          conversationHistory.push({ role: "model", text: aiText });
           return;
         } catch (err) {
           loadingMsg.remove();
           const fallback = answerLocally(q, ctx, actions);
           appendMessage("bot", `${fallback.html}<div style="margin-top:6px;font-size:11px;color:#64748b;">(สลับใช้โหมดออฟไลน์เนื่องจากเรียก API ไม่สำเร็จ: ${esc(err.message)})</div>`, fallback.actionButton);
+          conversationHistory.push({ role: "model", text: `${fallback.html.replace(/<[^>]*>/g, " ")} (สลับใช้โหมดออฟไลน์เนื่องจากเรียก API ไม่สำเร็จ)` });
           return;
         }
       }
 
       const res = answerLocally(q, ctx, actions);
       appendMessage("bot", res.html, res.actionButton);
+      conversationHistory.push({ role: "model", text: res.html.replace(/<[^>]*>/g, " ") });
     }
 
     toggleBtn.addEventListener("click", () => toggleDrawer());
     closeBtn.addEventListener("click", () => toggleDrawer(false));
+    clearBtn.addEventListener("click", () => {
+      conversationHistory.length = 0;
+      messagesEl.innerHTML = `
+        <div class="cb-msg cb-msg-bot">
+          <div class="cb-bubble">เริ่มบทสนทนาใหม่แล้วครับ ต้องการให้ช่วยเรื่องอะไรได้บ้าง?</div>
+        </div>
+      `;
+    });
     settingsBtn.addEventListener("click", () => {
       settingsPanel.style.display = settingsPanel.style.display === "none" ? "block" : "none";
     });
@@ -542,4 +638,5 @@ window.TimetableChatbot = (function () {
   }
 
   return { mount, answerLocally };
+  
 })();

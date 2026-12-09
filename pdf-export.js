@@ -313,16 +313,18 @@ window.PDFExporter = (function () {
         return `<tr>
           <td class="c">${i + 1}</td>
           <td class="c">${esc(first.courseCode)}</td>
-          <td>${esc(first.courseName)}</td>
-          <td>${esc(group ? `${group.displayName} [${group.id}]` : first.groupId)}</td>
-          <td>${esc(teacher ? teacher.name : first.teacherId)}</td>
-          <td class="c">${hrs} ชม.</td>
+          <td>
+            <div>${esc(first.courseName)}</div>
+            <div class="pdf-room-detail-sub">${esc(group ? `${group.displayName} [${group.id}]` : first.groupId)}</div>
+            <div class="pdf-room-detail-sub">${esc(teacher ? teacher.name : first.teacherId)}</div>
+          </td>
+          <td class="c pdf-room-detail-hours">${hrs}</td>
         </tr>`;
       })
       .join("");
 
     return `
-      <section class="print-page">
+      <section class="print-page pdf-room-print-page">
         <div class="pdf-header">
           <div class="pdf-title-block">
             <div class="pdf-school">${esc(meta.schoolName)} — ${esc(meta.semesterLabel)}</div>
@@ -335,33 +337,32 @@ window.PDFExporter = (function () {
           </div>
         </div>
 
-        <table class="pdf-grid-table">
-          <thead><tr>${renderTimeHeader(slots)}</tr></thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-
-        <div class="pdf-bottom-split">
-          <div class="pdf-summary-wrap">
+        <div class="pdf-room-layout">
+          <div class="pdf-room-grid-wrap">
+            <table class="pdf-grid-table">
+              <thead><tr>${renderTimeHeader(slots)}</tr></thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+          <aside class="pdf-room-detail-panel">
             <div class="pdf-section-label">รายการใช้ห้องเรียน/พื้นที่ทั้งหมด (${Object.keys(byKey).length} รายการ / รวม ${totalHours} ชม.)</div>
-            <table class="pdf-summary-table">
+            <table class="pdf-room-detail-table">
               <thead>
                 <tr>
                   <th style="width:24px">#</th>
                   <th style="width:76px">รหัสวิชา</th>
-                  <th>ชื่อรายวิชา</th>
-                  <th style="width:170px">กลุ่มเรียน</th>
-                  <th style="width:130px">ครูผู้สอน</th>
-                  <th style="width:55px">ชั่วโมง</th>
+                  <th>รายวิชา / กลุ่ม / ครู</th>
+                  <th style="width:38px">ชม.</th>
                 </tr>
               </thead>
-              <tbody>${summaryRows || '<tr><td colspan="6" class="c">ยังไม่มีการใช้งานในภาคเรียนนี้</td></tr>'}</tbody>
+              <tbody>${summaryRows || '<tr><td colspan="4" class="c">ยังไม่มีการใช้งานในภาคเรียนนี้</td></tr>'}</tbody>
             </table>
-          </div>
-          <div class="pdf-sign-box">
+            <div class="pdf-sign-box pdf-room-sign-box">
             <div class="pdf-sign-item"><div class="pdf-sign-line"></div><div>ผู้ดูแลห้องเรียน/พื้นที่</div></div>
             <div class="pdf-sign-item"><div class="pdf-sign-line"></div><div>หัวหน้าแผนกวิชา${esc(room.department)}</div></div>
             <div class="pdf-sign-item"><div class="pdf-sign-line"></div><div>รองผู้อำนวยการฝ่ายวิชาการ</div></div>
-          </div>
+            </div>
+          </aside>
         </div>
       </section>
     `;
